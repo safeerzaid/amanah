@@ -1,8 +1,8 @@
 # Amanah Jewellery backend
 
 Next.js app that serves the storefront's API and the store owner's admin panel.
-Data lives on Coolify: Postgres for products, orders and messages, and MinIO for
-product photos. Payments go through Razorpay, emails through Resend.
+Data lives on Coolify: Postgres for products, orders and messages. Product photos
+go to Cloudinary. Payments go through Razorpay, emails through Resend.
 
 ## What's here
 
@@ -42,8 +42,8 @@ and commit the new folder in `prisma/migrations/`.
 ## Deploy on Coolify
 
 1. **Postgres:** New Resource → Database → PostgreSQL. Copy its internal URL. Turn on scheduled backups.
-2. **MinIO:** New Resource → Service → MinIO. Create a bucket `amanah-products`, set its
-   access policy to public read (photos only), and create an access key for the backend.
+2. **Cloudinary:** create a (free) account, then copy Cloud name, API key and API secret
+   from Settings → API Keys into the `CLOUDINARY_*` variables. Nothing to set up on Coolify.
 3. **Backend:** New Resource → Application → this GitHub repo.
    - Base directory: `/backend`
    - Build command: `npm run build` · Start command: `npx prisma migrate deploy && npm start`

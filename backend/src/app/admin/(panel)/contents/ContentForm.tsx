@@ -48,7 +48,7 @@ export default function ContentForm({ section, saved, previewHref, library, shop
         <a href={previewHref} target="_blank" rel="noopener noreferrer">
           View on the shop ↗
         </a>
-        {uploadsLocal && <span className="content-form__note">Uploaded photos are kept on this server (S3 is not set up).</span>}
+        {uploadsLocal && <span className="content-form__note">Uploaded photos are kept on this server (Cloudinary is not set up).</span>}
       </p>
 
       {section.groups.map((group, i) => {

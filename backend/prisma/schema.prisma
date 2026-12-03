@@ -52,11 +52,11 @@ model ProductImage {
   id        String  @id @default(cuid())
   productId String
   product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
-  url       String // MinIO URL on Coolify, or a storefront path such as /images/x.jpg
+  url       String // Cloudinary delivery URL, or a storefront path such as /images/x.jpg
   alt       String  @default("")
   view      String  @default("") // e.g. "Front view", "Detail", "Worn"
   position  Int     @default(0)
-  storageKey String? // object key in MinIO, so the file can be deleted with the row
+  storageKey String? // Cloudinary public_id, so the file can be deleted with the row
 
   @@index([productId, position])
 }
