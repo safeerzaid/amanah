@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { db } from '@/lib/db';
 import { storeCurrency } from '@/lib/env';
 import { formatMoney } from '@/lib/money';
-import { deliveryDays, INDIAN_STATES } from '@/lib/shipping';
+import { deliveryDays, PROVINCES } from '@/lib/shipping';
 import { deleteShippingZone, setShippingZoneActive, updateOrderStatus } from '../actions';
 import ConfirmButton from '../ConfirmButton';
 import AddZoneForm from './AddZoneForm';
@@ -31,7 +31,7 @@ export default async function ShippingPage() {
         </div>
       </div>
 
-      <AddZoneForm currency={currency} states={INDIAN_STATES} />
+      <AddZoneForm currency={currency} states={PROVINCES} />
 
       <section className="card">
         <div className="card__head">
@@ -40,13 +40,13 @@ export default async function ShippingPage() {
         <p className="muted small zone-rule">
           {activeZones === 0
             ? 'No active zones: delivery is free to every address.'
-            : 'A PIN code uses the zone with the longest matching PIN prefix, then a zone listing its state, then a zone with no PINs or states (catch-all). Addresses no zone covers can’t check out.'}
+            : 'An address uses the zone with the longest matching postal code prefix, then a zone listing its province, then a zone with no prefixes or provinces (catch-all). Addresses no zone covers can’t check out.'}
         </p>
         {zones.length > 0 && (
           <ul className="coupon-list zone-list" data-tour="zone-list">
             {zones.map((z) => {
               const where = [
-                z.pinPrefixes.length ? `PIN ${z.pinPrefixes.join(', ')}` : '',
+                z.pinPrefixes.length ? z.pinPrefixes.join(', ') : '',
                 z.states.length ? z.states.join(', ') : '',
               ]
                 .filter(Boolean)

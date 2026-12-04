@@ -10,7 +10,7 @@ import { db } from '@/lib/db';
 import { toCents } from '@/lib/money';
 import { categorySlug, UNCATEGORISED } from '@/lib/categories';
 import { normaliseCode } from '@/lib/coupons';
-import { INDIAN_STATES, parsePinPrefixes } from '@/lib/shipping';
+import { parsePostcodePrefixes, PROVINCES } from '@/lib/shipping';
 import { specsSchema, TONES, variantsSchema } from '@/lib/products';
 import { deleteStoredObject, uploadContentImage, uploadProductImage } from '@/lib/storage';
 import { CONTENT } from '@/lib/content';
@@ -398,9 +398,10 @@ export async function addShippingZone(_prev: FormState, formData: FormData): Pro
   });
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const z = parsed.data;
-  const pinPrefixes = parsePinPrefixes(get('pinPrefixes'));
-  if (pinPrefixes.some((p) => p.length > 6)) return { error: 'A PIN prefix has at most 6 digits.' };
-  const states = formData.getAll('states').map(String).filter((s) => INDIAN_STATES.includes(s));
+  // A full Canadian postal code is six characters (K1A0B1); a prefix is shorter.
+  const pinPrefixes = parsePostcodePrefixes(get('pinPrefixes'));
+  if (pinPrefixes.some((p) => p.length > 6)) return { error: 'A postal code prefix has at most 6 characters.' };
+  const states = formData.getAll('states').map(String).filter((s) => PROVINCES.includes(s));
 
   await db.shippingZone.create({
     data: {

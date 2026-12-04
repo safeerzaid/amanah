@@ -53,13 +53,13 @@ export default function AddZoneForm({ currency, states }: { currency: string; st
         </label>
 
         <label className="zone-form__wide">
-          PIN prefixes <span className="hint">Comma separated, e.g. 673, 6730</span>
-          <input {...field('pinPrefixes')} inputMode="numeric" placeholder="673, 680" autoComplete="off" />
+          Postal code prefixes <span className="hint">Comma separated, e.g. K1A, M5V</span>
+          <input {...field('pinPrefixes')} placeholder="K1A, M5V" autoComplete="off" />
         </label>
         <div className="zone-form__states">
-          <span className="zone-form__label">…or whole states</span>
+          <span className="zone-form__label">…or whole provinces</span>
           <details ref={picker} className="state-pick">
-            <summary>{chosen.length === 0 ? 'No states, match by PIN only' : chosen.length <= 2 ? chosen.join(', ') : `${chosen.length} states`}</summary>
+            <summary>{chosen.length === 0 ? 'No provinces, match by postal code only' : chosen.length <= 2 ? chosen.join(', ') : `${chosen.length} provinces`}</summary>
             <div className="state-pick__list">
               {states.map((s) => (
                 <label key={s} className="state-pick__item">

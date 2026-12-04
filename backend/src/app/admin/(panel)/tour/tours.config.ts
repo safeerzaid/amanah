@@ -80,7 +80,7 @@ export const TOURS: Record<string, TourStep[]> = {
   ],
   shipping: [
     { title: 'Shipping', body: 'Set what delivery costs, and send out paid orders.' },
-    { target: t('zone-form'), title: 'Delivery zones', body: 'A zone covers PIN codes or whole states, with its own rate, free-delivery amount and delivery time.' },
+    { target: t('zone-form'), title: 'Delivery zones', body: 'A zone covers postal code prefixes or whole provinces, with its own rate, free-delivery amount and delivery time.' },
     { target: t('zone-list'), title: 'Your zones', body: 'The checkout picks the zone that matches the shopper’s address. Pause or delete a zone here.' },
     { target: t('to-ship'), title: 'Orders to send', body: 'Paid orders waiting to go out. Press Mark shipped once each has left.' },
   ],
