@@ -154,12 +154,37 @@ export const subscribeNewsletter = (email) => post(site.endpoints.newsletter, 'N
 
 // --- Accounts ---------------------------------------------------------------
 
-/** The admin signs in here too; the answer says where to send them. */
+/**
+ * One sign-in for everybody. A shopper gets a token; the shop owner gets the
+ * address to hand their (already checked) credentials on to, which is what
+ * gives the admin site its own cookie.
+ */
 export async function signIn(email, password) {
   const data = await post(site.endpoints.login, 'Accounts', { email, password });
-  if (data.role === 'admin') return { role: 'admin', adminUrl: data.adminUrl };
+  if (data.role === 'admin') return { role: 'admin', handoffUrl: data.handoffUrl };
   setToken(data.token);
   return { role: 'customer', customer: data.customer };
+}
+
+/**
+ * Sends the owner to the admin site, signed in. It must be a real form
+ * submission: the admin's cookie is SameSite=Lax, which a browser only keeps
+ * from a top-level navigation, never from a fetch made by another site.
+ */
+export function handOffToAdmin(handoffUrl, email, password) {
+  const form = document.createElement('form');
+  form.method = 'POST';
+  form.action = handoffUrl;
+  form.style.display = 'none';
+  for (const [name, value] of Object.entries({ email, password })) {
+    const field = document.createElement('input');
+    field.type = 'hidden';
+    field.name = name;
+    field.value = value;
+    form.appendChild(field);
+  }
+  document.body.appendChild(form);
+  form.submit();
 }
 
 export async function signUp(details) {

@@ -35,7 +35,8 @@ export function proxy(request: NextRequest) {
     return res;
   }
 
-  if (pathname.startsWith('/admin') && pathname !== '/admin/login' && !request.cookies.has('amanah_admin')) {
+  // /admin/login and /admin/login/start are how you get a session in the first place.
+  if (pathname.startsWith('/admin') && !pathname.startsWith('/admin/login') && !request.cookies.has('amanah_admin')) {
     return NextResponse.redirect(new URL('/admin/login', request.url));
   }
 

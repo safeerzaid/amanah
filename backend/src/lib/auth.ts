@@ -56,23 +56,48 @@ async function checkLoginRate() {
   return a.count <= 5;
 }
 
-export async function login(email: string, password: string): Promise<string | null> {
-  if (!(await checkLoginRate())) return 'Too many attempts. Try again in 15 minutes.';
+/**
+ * Checks the admin's credentials and mints a session token, without touching
+ * cookies — so the storefront's sign-in form can hand over to the admin site
+ * too, which needs to set the cookie on its own response.
+ * Returns the token, or the message to show.
+ */
+export async function authenticate(email: string, password: string): Promise<{ token: string } | { error: string }> {
+  if (!(await checkLoginRate())) return { error: 'Too many attempts. Try again in 15 minutes.' };
   const adminEmail = env('ADMIN_EMAIL');
   const hash = passwordHash();
   const plain = env('ADMIN_PASSWORD');
-  if (!adminEmail || (!hash && !plain)) return 'The admin account is not configured on the server.';
+  if (!adminEmail || (!hash && !plain)) return { error: 'The admin account is not configured on the server.' };
 
   const emailOk = email.trim().toLowerCase() === adminEmail.toLowerCase();
   // Always do the full comparison, so timing doesn't reveal whether the email matched.
   const passwordOk = hash ? await bcrypt.compare(password, hash) : timingSafeEqual(password, plain!);
-  if (!emailOk || !passwordOk) return 'Email or password is incorrect.';
+  if (!emailOk || !passwordOk) return { error: 'Email or password is incorrect.' };
 
   const token = await new SignJWT({ sub: adminEmail })
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
     .setExpirationTime(`${SESSION_HOURS}h`)
     .sign(secretKey());
+  return { token };
+}
+
+/** How the session cookie must be written, wherever it is set. */
+export const sessionCookie = (token: string) => ({
+  name: COOKIE,
+  value: token,
+  httpOnly: true,
+  secure: process.env.NODE_ENV === 'production',
+  sameSite: 'lax' as const,
+  path: '/',
+  maxAge: SESSION_HOURS * 3600,
+});
+
+export async function login(email: string, password: string): Promise<string | null> {
+  const result = await authenticate(email, password);
+  if ('error' in result) return result.error;
+
+  const token = result.token;
 
   (await cookies()).set(COOKIE, token, {
     httpOnly: true,

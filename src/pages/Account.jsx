@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowRight, Heart, Loader2, LogOut, Package, ShieldCheck, ShoppingBag } from 'lucide-react';
-import { Monogram } from '../components/Logo';
+import Logo, { Monogram } from '../components/Logo';
 import { EmptyState, Field, Notice, PageHeader } from '../components/ui';
 import { useAccount } from '../context/AccountContext';
 import { useStore } from '../context/StoreContext';
 import { site } from '../data/site';
-import { fetchMyOrders, NotConfiguredError } from '../utils/api';
+import { fetchMyOrders, handOffToAdmin, NotConfiguredError } from '../utils/api';
 import { formatPrice, isValidEmail } from '../utils/format';
 
 /**
@@ -45,19 +45,22 @@ function Tiles({ cart, wishlist }) {
 
 function SignInForm() {
   const { signIn, signUp } = useAccount();
+  const [params] = useSearchParams();
   const [mode, setMode] = useState('in'); // 'in' | 'up'
   const [values, setValues] = useState({ email: '', password: '', firstName: '', lastName: '', phone: '' });
-  const [error, setError] = useState('');
+  // Set when the admin hand-off bounced us back here.
+  const [error, setError] = useState(params.get('signin') === 'failed' ? 'Email or password is incorrect.' : '');
   const [busy, setBusy] = useState(false);
 
   const set = (e) => setValues((v) => ({ ...v, [e.target.name]: e.target.value }));
+  const signingUp = mode === 'up';
 
   const submit = async (e) => {
     e.preventDefault();
     setError('');
 
     if (!isValidEmail(values.email)) return setError('Enter a valid email address.');
-    if (mode === 'up') {
+    if (signingUp) {
       if (values.password.length < 8) return setError('Choose a password of at least 8 characters.');
       if (!values.firstName.trim() || !values.lastName.trim()) return setError('Enter your first and last name.');
     } else if (!values.password) {
@@ -66,7 +69,7 @@ function SignInForm() {
 
     setBusy(true);
     try {
-      if (mode === 'up') {
+      if (signingUp) {
         await signUp({
           email: values.email.trim(),
           password: values.password,
@@ -76,87 +79,84 @@ function SignInForm() {
         });
       } else {
         const result = await signIn(values.email.trim(), values.password);
-        // The shop owner carries on to the admin site, where signing in sets
-        // that site's own session.
-        if (result.role === 'admin' && result.adminUrl) {
-          window.location.assign(result.adminUrl);
+        if (result.role === 'admin' && result.handoffUrl) {
+          // The password was already checked; this only carries the session
+          // across to the admin site. Stay busy: the page is leaving.
+          handOffToAdmin(result.handoffUrl, values.email.trim(), values.password);
           return;
         }
       }
     } catch (err) {
       setError(err instanceof NotConfiguredError ? 'Accounts are not connected yet.' : err.message);
-    } finally {
       setBusy(false);
+      return;
     }
+    setBusy(false);
     return undefined;
   };
 
-  const signingUp = mode === 'up';
-
   return (
-    <section className="container acct page-pad-b">
-      <div className="acct__hero">
-        <Monogram tone="gold" className="acct__mark" />
-        <div>
-          <h2 className="acct__title">{signingUp ? 'Create your account' : 'Sign in'}</h2>
-          <p className="acct__text">
-            {signingUp
-              ? 'An account keeps your order history and saves your delivery details for next time.'
-              : 'Sign in to see your orders and saved details. Shop owners sign in here too.'}
-          </p>
-        </div>
-      </div>
+    <div className="signin">
+      <div className="signin__card">
+        <Logo className="signin__logo" />
+        <h2 className="signin__title">{signingUp ? 'Create your account' : 'Sign in'}</h2>
+        <p className="signin__sub">
+          {signingUp
+            ? 'Keep your order history and save your delivery details for next time.'
+            : 'Your orders and saved details. Shop owners sign in here too.'}
+        </p>
 
-      <form className="form acct__form" onSubmit={submit} noValidate>
-        {signingUp && (
-          <div className="form-grid">
-            <Field label="First name" id="ac-firstName">
-              <input id="ac-firstName" name="firstName" value={values.firstName} onChange={set} autoComplete="given-name" />
-            </Field>
-            <Field label="Last name" id="ac-lastName">
-              <input id="ac-lastName" name="lastName" value={values.lastName} onChange={set} autoComplete="family-name" />
-            </Field>
-          </div>
-        )}
-
-        <Field label="Email" id="ac-email">
-          <input id="ac-email" name="email" type="email" value={values.email} onChange={set} autoComplete="email" />
-        </Field>
-
-        <Field label="Password" id="ac-password">
-          <input
-            id="ac-password"
-            name="password"
-            type="password"
-            value={values.password}
-            onChange={set}
-            autoComplete={signingUp ? 'new-password' : 'current-password'}
-          />
-        </Field>
-
-        {signingUp && (
-          <Field label="Phone" id="ac-phone" optional>
-            <input id="ac-phone" name="phone" value={values.phone} onChange={set} autoComplete="tel" />
-          </Field>
-        )}
-
-        {error && (
-          <Notice tone="warn" title={signingUp ? 'Could not create the account' : 'Could not sign in'}>
-            <p>{error}</p>
-          </Notice>
-        )}
-
-        <button type="submit" className="btn btn--primary btn--block btn--lg" disabled={busy}>
-          {busy ? (
-            <>
-              <Loader2 size={17} className="spin" /> Please wait…
-            </>
-          ) : (
-            <>{signingUp ? 'Create account' : 'Sign in'}</>
+        <form className="form signin__form" onSubmit={submit} noValidate>
+          {signingUp && (
+            <div className="signin__row">
+              <Field label="First name" id="ac-firstName">
+                <input id="ac-firstName" name="firstName" value={values.firstName} onChange={set} autoComplete="given-name" />
+              </Field>
+              <Field label="Last name" id="ac-lastName">
+                <input id="ac-lastName" name="lastName" value={values.lastName} onChange={set} autoComplete="family-name" />
+              </Field>
+            </div>
           )}
-        </button>
 
-        <p className="acct__switch">
+          <Field label="Email" id="ac-email">
+            <input id="ac-email" name="email" type="email" value={values.email} onChange={set} autoComplete="email" />
+          </Field>
+
+          <Field label="Password" id="ac-password">
+            <input
+              id="ac-password"
+              name="password"
+              type="password"
+              value={values.password}
+              onChange={set}
+              autoComplete={signingUp ? 'new-password' : 'current-password'}
+            />
+          </Field>
+
+          {signingUp && (
+            <Field label="Phone" id="ac-phone" optional>
+              <input id="ac-phone" name="phone" value={values.phone} onChange={set} autoComplete="tel" />
+            </Field>
+          )}
+
+          {error && (
+            <p className="signin__error" role="alert">
+              {error}
+            </p>
+          )}
+
+          <button type="submit" className="btn btn--primary btn--block btn--lg" disabled={busy}>
+            {busy ? (
+              <>
+                <Loader2 size={17} className="spin" /> Please wait…
+              </>
+            ) : (
+              <>{signingUp ? 'Create account' : 'Sign in'}</>
+            )}
+          </button>
+        </form>
+
+        <p className="signin__switch">
           {signingUp ? 'Already have an account?' : 'New to Amanah?'}{' '}
           <button
             type="button"
@@ -169,8 +169,8 @@ function SignInForm() {
             {signingUp ? 'Sign in' : 'Create one'}
           </button>
         </p>
-      </form>
-    </section>
+      </div>
+    </div>
   );
 }
 
@@ -312,10 +312,12 @@ export default function Account() {
     );
   }
 
+  if (!customer) return <SignInForm />;
+
   return (
     <>
       <PageHeader title="Your Amanah" crumbs={[{ label: 'Account' }]} />
-      {customer ? <Dashboard customer={customer} /> : <SignInForm />}
+      <Dashboard customer={customer} />
     </>
   );
 }

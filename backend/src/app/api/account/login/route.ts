@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { authenticate } from '@/lib/auth';
 import { isAdminEmail, issueToken, publicCustomer, verifyPassword } from '@/lib/customer-auth';
 import { db } from '@/lib/db';
 import { publicOrigin } from '@/lib/env';
@@ -19,8 +20,14 @@ export const POST = handle(async (request: Request) => {
   const { email, password } = await readJson(request, schema);
   const addr = email.trim().toLowerCase();
 
+  // The owner's password is checked here too, so this cannot be used to find
+  // out which address runs the shop. The storefront then posts the same
+  // credentials to /admin/login/start, which is what sets the admin cookie —
+  // it has to be a top-level form post, not a fetch, for the browser to keep it.
   if (isAdminEmail(addr)) {
-    return json({ role: 'admin', adminUrl: `${publicOrigin(request)}/admin/login` });
+    const result = await authenticate(addr, password);
+    if ('error' in result) throw new HttpError(401, 'Email or password is incorrect.');
+    return json({ role: 'admin', handoffUrl: `${publicOrigin(request)}/admin/login/start` });
   }
 
   const customer = await db.customer.findUnique({ where: { email: addr } });
