@@ -15,8 +15,10 @@ function corsHeaders(origin: string | null) {
   const h = new Headers({ Vary: 'Origin' });
   if (origin && origins().includes(origin)) {
     h.set('Access-Control-Allow-Origin', origin);
-    h.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-    h.set('Access-Control-Allow-Headers', 'Content-Type');
+    h.set('Access-Control-Allow-Methods', 'GET, POST, PATCH, OPTIONS');
+    // Authorization carries the shopper's session token: the storefront is on
+    // its own domain, so a cookie there would be blocked as third-party.
+    h.set('Access-Control-Allow-Headers', 'Content-Type, Authorization');
     h.set('Access-Control-Max-Age', '86400');
   }
   return h;

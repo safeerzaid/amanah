@@ -16,5 +16,20 @@ export const storefrontOrigins = () =>
     .map((s) => s.trim().replace(/\/$/, ''))
     .filter(Boolean);
 
+/**
+ * This backend's own public origin — where the admin lives. Taken from the
+ * proxy's headers, so it is right without another setting to keep in step;
+ * BACKEND_ORIGIN overrides it if the proxy ever reports something else.
+ */
+export function publicOrigin(request: Request) {
+  const configured = env('BACKEND_ORIGIN');
+  if (configured) return configured.replace(/\/$/, '');
+  const headers = request.headers;
+  const host = headers.get('x-forwarded-host') ?? headers.get('host');
+  const proto = headers.get('x-forwarded-proto') ?? 'https';
+  if (host) return `${proto}://${host}`;
+  return new URL(request.url).origin;
+}
+
 /** Turns a storefront-relative image path (e.g. /images/x.jpg) into a full URL for admin previews. */
 export const previewUrl = (url: string) => (url.startsWith('/') ? `${storefrontOrigins()[0] ?? ''}${url}` : url);

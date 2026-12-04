@@ -2,6 +2,7 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import App from './App';
+import { AccountProvider } from './context/AccountContext';
 import { StoreProvider } from './context/StoreContext';
 import { loadCatalogue } from './utils/api';
 import { startPreview } from './data/content';
@@ -36,9 +37,11 @@ function start() {
       root.render(
         <React.StrictMode>
           <BrowserRouter>
-            <StoreProvider>
-              <App />
-            </StoreProvider>
+            <AccountProvider>
+              <StoreProvider>
+                <App />
+              </StoreProvider>
+            </AccountProvider>
           </BrowserRouter>
         </React.StrictMode>,
       );

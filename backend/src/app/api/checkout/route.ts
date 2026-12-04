@@ -1,5 +1,6 @@
 import type Stripe from 'stripe';
 import { applyCoupon } from '@/lib/coupons';
+import { customerFromRequest } from '@/lib/customer-auth';
 import { db } from '@/lib/db';
 import { storefrontOrigins, storeName } from '@/lib/env';
 import { handle, HttpError, json, rateLimit, readJson } from '@/lib/http';
@@ -20,6 +21,8 @@ export const POST = handle(async (request: Request) => {
   rateLimit(request, 'checkout', 20, 10 * 60_000);
   const client = stripe(); // fail fast (503) if payments are not set up
   const { customer, items, couponCode } = await readJson(request, checkoutSchema);
+  // Signing in is optional: a guest order simply has no account attached.
+  const account = await customerFromRequest(request);
   const { lines, subtotal: itemsTotal } = await priceCart(items);
   const currency = storeCurrency();
   // The coupon is re-checked here, so an expired or used-up code can't slip through.
@@ -33,6 +36,7 @@ export const POST = handle(async (request: Request) => {
     data: {
       email: customer.email.toLowerCase(),
       customer,
+      customerId: account?.id ?? null,
       subtotal,
       couponCode: coupon?.code ?? null,
       discount: coupon?.discount ?? 0,
@@ -42,6 +46,13 @@ export const POST = handle(async (request: Request) => {
       items: { create: lines.map((l) => ({ ...l, variant: l.variant ?? undefined })) },
     },
   });
+
+  // Keep the account's details in step with the latest order.
+  if (account) {
+    await db.customer
+      .update({ where: { id: account.id }, data: { address: customer, phone: customer.phone } })
+      .catch((err) => console.warn('[checkout] Could not save the address to the account:', err));
+  }
 
   try {
     // Stripe shows these lines on its own page, so the shopper sees what they

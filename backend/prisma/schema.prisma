@@ -49,39 +49,59 @@ model Category {
 }
 
 model ProductImage {
-  id        String  @id @default(cuid())
-  productId String
-  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
-  url       String // Cloudinary delivery URL, or a storefront path such as /images/x.jpg
-  alt       String  @default("")
-  view      String  @default("") // e.g. "Front view", "Detail", "Worn"
-  position  Int     @default(0)
+  id         String  @id @default(cuid())
+  productId  String
+  product    Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  url        String // Cloudinary delivery URL, or a storefront path such as /images/x.jpg
+  alt        String  @default("")
+  view       String  @default("") // e.g. "Front view", "Detail", "Worn"
+  position   Int     @default(0)
   storageKey String? // Cloudinary public_id, so the file can be deleted with the row
 
   @@index([productId, position])
 }
 
+// A shopper who signed up. Orders can also be placed without one (guest
+// checkout), so this is a convenience, not a requirement for buying.
+model Customer {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  firstName    String
+  lastName     String
+  phone        String   @default("")
+  // The address last used at checkout, so the form can prefill it.
+  address      Json?
+  orders       Order[]
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
 model Order {
-  id                String      @id @default(cuid())
-  status            OrderStatus @default(PENDING)
-  email             String
-  customer          Json // name, phone, shipping address
-  subtotal          Int // cents: the amount charged, after any coupon discount, shipping included
-  couponCode        String? // the coupon used, if any
-  discount          Int         @default(0) // cents taken off by the coupon
-  shipping          Int         @default(0) // cents charged for delivery
-  shippingZone      String? // name of the zone that priced the delivery
-  currency          String      @default("CAD")
+  id                    String      @id @default(cuid())
+  status                OrderStatus @default(PENDING)
+  email                 String
+  customer              Json // name, phone, shipping address, copied at purchase time
+  // Set when a signed-in shopper ordered; guest orders leave it empty.
+  customerId            String?
+  account               Customer?   @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  subtotal              Int // cents: the amount charged, after any coupon discount, shipping included
+  couponCode            String? // the coupon used, if any
+  discount              Int         @default(0) // cents taken off by the coupon
+  shipping              Int         @default(0) // cents charged for delivery
+  shippingZone          String? // name of the zone that priced the delivery
+  currency              String      @default("CAD")
   // Stripe Checkout session, created when the shopper leaves for Stripe.
-  stripeSessionId   String?     @unique
+  stripeSessionId       String?     @unique
   // Set once the payment succeeds; the handle to use for a refund.
-  stripePaymentIntentId String? @unique
-  paidAt            DateTime?
-  items             OrderItem[]
-  createdAt         DateTime    @default(now())
-  updatedAt         DateTime    @updatedAt
+  stripePaymentIntentId String?     @unique
+  paidAt                DateTime?
+  items                 OrderItem[]
+  createdAt             DateTime    @default(now())
+  updatedAt             DateTime    @updatedAt
 
   @@index([status, createdAt])
+  @@index([customerId, createdAt])
 }
 
 // Discount codes, managed on the admin's Coupons page and entered at checkout.

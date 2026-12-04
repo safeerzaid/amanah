@@ -1335,3 +1335,99 @@ a.contact2__value {
   line-height: 1.45;
   color: #8e1b20;
 }
+
+/* --- Account: sign-in form, and the shopper's own dashboard --------------- */
+
+.acct__form {
+  margin-top: 18px;
+  padding: clamp(22px, 3vw, 32px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--white);
+}
+.acct__form > * + * {
+  margin-top: 16px;
+}
+.acct__form .form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.acct__switch {
+  margin-top: 18px;
+  font-size: 14px;
+  color: var(--ink-2);
+  text-align: center;
+}
+
+/* A button that reads as a link, for "sign out" and "create one". */
+.link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.link-btn:hover {
+  opacity: 0.74;
+}
+
+.acct__card {
+  margin-top: 14px;
+  padding: clamp(20px, 3vw, 28px);
+}
+.acct__section-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--ff-display);
+  font-size: 1.25rem;
+  font-weight: 400;
+}
+.acct__orders-msg {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  font-size: 14px;
+}
+.acct__orders {
+  margin-top: 16px;
+}
+.acct__order + .acct__order {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.acct__order-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.acct__order-total {
+  margin-left: auto;
+  font-weight: 500;
+}
+.acct__order-items {
+  margin-top: 8px;
+  font-size: 14px;
+  line-height: 1.85;
+  color: var(--ink-2);
+}
+
+@media (max-width: 560px) {
+  .acct__form .form-grid {
+    grid-template-columns: 1fr;
+  }
+  .acct__order-total {
+    margin-left: 0;
+    width: 100%;
+  }
+}

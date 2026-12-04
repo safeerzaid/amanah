@@ -38,6 +38,9 @@ export const site = {
     youtube: null,
   },
 
+  // Where the shop owner signs in. Same server as the API, different site.
+  adminUrl: API_URL ? `${API_URL}/admin` : null,
+
   // Backend endpoints. While these are null, the forms explain that the
   // feature is not connected yet. They never pretend that something was sent.
   endpoints: {
@@ -49,6 +52,10 @@ export const site = {
     contact: API_URL ? `${API_URL}/api/contact` : null,
     newsletter: API_URL ? `${API_URL}/api/newsletter` : null,
     content: API_URL ? `${API_URL}/api/content` : null,
+    register: API_URL ? `${API_URL}/api/account/register` : null,
+    login: API_URL ? `${API_URL}/api/account/login` : null,
+    me: API_URL ? `${API_URL}/api/account/me` : null,
+    myOrders: API_URL ? `${API_URL}/api/account/orders` : null,
   },
 
   shippingNote:

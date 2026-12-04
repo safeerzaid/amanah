@@ -24,15 +24,47 @@ export class PaymentCancelledError extends Error {
   }
 }
 
+// The storefront and the backend sit on different domains, so a session cookie
+// would be a third-party cookie and is blocked. The sign-in token is kept here
+// instead and sent as a bearer token.
+const TOKEN_KEY = 'amanah.token';
+export const getToken = () => {
+  try {
+    return localStorage.getItem(TOKEN_KEY);
+  } catch {
+    return null;
+  }
+};
+export const setToken = (token) => {
+  try {
+    if (token) localStorage.setItem(TOKEN_KEY, token);
+    else localStorage.removeItem(TOKEN_KEY);
+  } catch {
+    /* private mode: the shopper stays signed out */
+  }
+};
+
 async function request(url, feature, options = {}) {
   if (!url) throw new NotConfiguredError(feature);
+  const token = options.auth === false ? null : getToken();
   let res;
   try {
-    res = await fetch(url, { ...options, headers: { 'Content-Type': 'application/json', ...options.headers } });
+    res = await fetch(url, {
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...options.headers,
+      },
+    });
   } catch {
     throw new Error('We could not reach the server. Please check your connection and try again.');
   }
   const data = await res.json().catch(() => ({}));
+  if (res.status === 401) {
+    // The token expired or the account is gone: forget it rather than retry.
+    setToken(null);
+  }
   if (res.status === 503) throw new NotConfiguredError(feature);
   if (!res.ok) throw new Error(data.error || `Request failed (${res.status}). Please try again.`);
   return data;
@@ -119,3 +151,39 @@ export const quoteShipping = (payload) => post(site.endpoints.shipping, 'Shippin
 
 export const sendContactMessage = (msg) => post(site.endpoints.contact, 'The contact form', msg);
 export const subscribeNewsletter = (email) => post(site.endpoints.newsletter, 'Newsletter sign-up', { email });
+
+// --- Accounts ---------------------------------------------------------------
+
+/** The admin signs in here too; the answer says where to send them. */
+export async function signIn(email, password) {
+  const data = await post(site.endpoints.login, 'Accounts', { email, password });
+  if (data.role === 'admin') return { role: 'admin', adminUrl: data.adminUrl };
+  setToken(data.token);
+  return { role: 'customer', customer: data.customer };
+}
+
+export async function signUp(details) {
+  const data = await post(site.endpoints.register, 'Accounts', details);
+  setToken(data.token);
+  return data.customer;
+}
+
+export function signOut() {
+  setToken(null);
+}
+
+/** The signed-in shopper, or null. Never throws for a signed-out visitor. */
+export async function fetchMe() {
+  if (!getToken()) return null;
+  try {
+    const data = await request(site.endpoints.me, 'Accounts');
+    return data.customer ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export const fetchMyOrders = () => request(site.endpoints.myOrders, 'Accounts').then((d) => d.orders);
+
+export const updateMe = (changes) =>
+  request(site.endpoints.me, 'Accounts', { method: 'PATCH', body: JSON.stringify(changes) }).then((d) => d.customer);

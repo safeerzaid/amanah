@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { Heart, Menu, Search, ShoppingBag, User, X } from 'lucide-react';
+import { useAccount } from '../context/AccountContext';
 import { useStore } from '../context/StoreContext';
 import { useScrolled } from '../hooks/useScrolled';
 import { useLockBody } from '../hooks/useLockBody';
@@ -30,6 +31,7 @@ export function AnnouncementBar() {
 
 export default function Header({ overlay = false }) {
   const { cart, wishlist, setCartOpen, setSearchOpen } = useStore();
+  const { customer, isAdmin } = useAccount();
   const scrolled = useScrolled(40);
   const [menuOpen, setMenuOpen] = useState(false);
   const location = useLocation();
@@ -79,9 +81,17 @@ export default function Header({ overlay = false }) {
             <button type="button" className="tool" onClick={() => setSearchOpen(true)} aria-label="Search">
               <Search size={17} strokeWidth={1.3} />
             </button>
-            <Link to="/account" className="tool tool--hide-sm" aria-label="Account">
-              <User size={17} strokeWidth={1.3} />
-            </Link>
+            {isAdmin && site.adminUrl ? (
+              <a href={site.adminUrl} className="tool tool--hide-sm" aria-label="Admin dashboard" title="Admin dashboard">
+                <User size={17} strokeWidth={1.3} />
+                <span className="tool__dot" aria-hidden="true" />
+              </a>
+            ) : (
+              <Link to="/account" className="tool tool--hide-sm" aria-label={customer ? 'Your account' : 'Sign in'}>
+                <User size={17} strokeWidth={1.3} />
+                {customer && <span className="tool__dot" aria-hidden="true" />}
+              </Link>
+            )}
             <Link to="/wishlist" className="tool tool--hide-sm" aria-label={`Wishlist, ${wishlist.length} saved`}>
               <Heart size={17} strokeWidth={1.3} />
               {wishlist.length > 0 && <span className="tool__dot" aria-hidden="true" />}
