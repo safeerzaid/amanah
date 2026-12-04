@@ -35,7 +35,7 @@ export const TOURS: Record<string, TourStep[]> = {
     { target: t('order-customer'), title: 'Customer and address', body: 'Who ordered and where to send it. Click the email to write to them.' },
   ],
   payments: [
-    { title: 'Payments', body: 'Card payments taken through Razorpay at checkout.' },
+    { title: 'Payments', body: 'Card payments taken through Stripe at checkout.' },
     { target: t('payments-tiles'), title: 'Totals', body: 'How much has been received, and how much has been refunded.' },
     { target: t('payments-table'), title: 'Every payment', body: 'Each paid order with its Razorpay payment reference, for matching against your bank.' },
   ],

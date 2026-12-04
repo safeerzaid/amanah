@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { CheckCircle2, CreditCard, Loader2, Lock, ShoppingBag } from 'lucide-react';
 import { EmptyState, Field, Notice, PageHeader } from '../components/ui';
 import Media from '../components/Media';
@@ -7,7 +7,7 @@ import { motifFor } from '../components/ProductCard';
 import { OrderTotals } from './Cart';
 import { useStore } from '../context/StoreContext';
 import { site } from '../data/site';
-import { checkCoupon, placeOrder, quoteShipping, NotConfiguredError, PaymentCancelledError } from '../utils/api';
+import { checkCoupon, confirmPayment, placeOrder, quoteShipping, takePendingOrder, NotConfiguredError, PaymentCancelledError } from '../utils/api';
 import { classNames, formatPrice, isValidEmail, isValidPhone } from '../utils/format';
 
 const fields = {
@@ -103,7 +103,13 @@ export default function Checkout() {
   const [values, setValues] = useState(initial);
   const [errors, setErrors] = useState({});
   const [touched, setTouched] = useState({});
-  const [status, setStatus] = useState({ state: 'idle' });
+  const [params, setParams] = useSearchParams();
+  // Stripe sends the shopper back here: ?session_id=... when they paid,
+  // ?cancelled=1 when they backed out. Both are handled before the form shows.
+  const sessionId = params.get('session_id');
+  const [status, setStatus] = useState(() =>
+    sessionId ? { state: 'confirming' } : params.get('cancelled') ? { state: 'cancelled', message: new PaymentCancelledError().message } : { state: 'idle' },
+  );
   const [coupon, setCoupon] = useState(null);
   // A code was checked against the bag as it was; if the bag changes, ask for it again.
   const [couponFor, setCouponFor] = useState(cart.subtotal);
@@ -139,6 +145,35 @@ export default function Checkout() {
     };
     // Re-quotes only when the key changes; the bag's contents are covered by cart.subtotal in it.
   }, [quoteKey]);
+
+  useEffect(() => {
+    if (!sessionId) return undefined;
+    let stale = false;
+    const pending = takePendingOrder();
+    (async () => {
+      try {
+        const result = await confirmPayment(sessionId);
+        if (stale) return;
+        if (result.paid) {
+          clearCart();
+          setStatus({ state: 'sent', reference: result.reference, email: pending?.email ?? '' });
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        } else {
+          // Paid by a method that settles later; the confirmation email follows.
+          setStatus({ state: 'pending', reference: result.reference });
+        }
+      } catch (err) {
+        if (!stale) setStatus({ state: 'error', message: err.message });
+      } finally {
+        // Drop the query string, so a refresh doesn't try to confirm again.
+        if (!stale) setParams({}, { replace: true });
+      }
+    })();
+    return () => {
+      stale = true;
+    };
+    // Runs once for the session Stripe returned with.
+  }, [sessionId]);
 
   useEffect(() => {
     document.title = `Checkout | ${site.name}`;
@@ -178,10 +213,8 @@ export default function Checkout() {
         items: cart.items.map((i) => ({ id: i.id, variant: i.variant, qty: i.qty })),
         couponCode: coupon?.code,
       });
-      // Only reached once the backend has verified the payment.
-      clearCart();
-      setStatus({ state: 'sent', reference: order.reference, email: values.email });
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      // Not reached: placeOrder sends the browser to Stripe's payment page.
+      void order;
     } catch (err) {
       if (err instanceof NotConfiguredError) setStatus({ state: 'blocked' });
       else if (err instanceof PaymentCancelledError) setStatus({ state: 'cancelled', message: err.message });
@@ -209,6 +242,41 @@ export default function Checkout() {
       </Field>
     );
   };
+
+  if (status.state === 'confirming') {
+    return (
+      <>
+        <PageHeader eyebrow="Almost there" title="Confirming your payment" crumbs={[{ label: 'Checkout' }]} />
+        <div className="container page-pad-b">
+          <EmptyState
+            icon={Loader2}
+            title="Checking with Stripe"
+            text="This takes a moment. Please don't close this page."
+          />
+        </div>
+      </>
+    );
+  }
+
+  if (status.state === 'pending') {
+    return (
+      <>
+        <PageHeader eyebrow="Thank you" title="Payment on its way" crumbs={[{ label: 'Checkout' }]} />
+        <div className="container page-pad-b">
+          <EmptyState
+            icon={CheckCircle2}
+            title={`Order ${status.reference} is being confirmed`}
+            text="Your payment method settles in a little while. We will email you as soon as it clears, and again when your order ships."
+            action={
+              <Link to="/shop" className="btn btn--primary">
+                Continue shopping
+              </Link>
+            }
+          />
+        </div>
+      </>
+    );
+  }
 
   if (status.state === 'sent') {
     return (
@@ -288,10 +356,10 @@ export default function Checkout() {
             <div className="pay-placeholder">
               <CreditCard size={22} strokeWidth={1.2} />
               <div>
-                <p className="pay-placeholder__title">Secure payment with Razorpay</p>
+                <p className="pay-placeholder__title">Secure payment with Stripe</p>
                 <p>
-                  When you continue, Razorpay opens a secure window to take your payment. Card details are entered
-                  there and never reach this website.
+                  When you continue, you are taken to Stripe to pay, then brought straight back here. Card details are
+                  entered on Stripe's page and never reach this website.
                 </p>
               </div>
             </div>
@@ -321,7 +389,7 @@ export default function Checkout() {
           <button type="submit" className="btn btn--primary btn--block btn--lg" disabled={status.state === 'loading'}>
             {status.state === 'loading' ? (
               <>
-                <Loader2 size={17} className="spin" /> Processing payment…
+                <Loader2 size={17} className="spin" /> Taking you to Stripe…
               </>
             ) : (
               <>

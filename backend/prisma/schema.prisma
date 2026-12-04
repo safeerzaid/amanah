@@ -72,8 +72,10 @@ model Order {
   shipping          Int         @default(0) // cents charged for delivery
   shippingZone      String? // name of the zone that priced the delivery
   currency          String      @default("CAD")
-  razorpayOrderId   String?     @unique
-  razorpayPaymentId String?     @unique
+  // Stripe Checkout session, created when the shopper leaves for Stripe.
+  stripeSessionId   String?     @unique
+  // Set once the payment succeeds; the handle to use for a refund.
+  stripePaymentIntentId String? @unique
   paidAt            DateTime?
   items             OrderItem[]
   createdAt         DateTime    @default(now())

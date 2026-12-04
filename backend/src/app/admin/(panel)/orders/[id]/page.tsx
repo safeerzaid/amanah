@@ -13,7 +13,7 @@ const STATUS_HELP: Record<string, string> = {
   PAID: 'Paid and waiting to be shipped.',
   SHIPPED: 'Sent to the customer.',
   CANCELLED: 'Cancelled. No payment was taken, or it was refunded separately.',
-  REFUNDED: 'Refunded. Issue the refund itself in the Razorpay dashboard.',
+  REFUNDED: 'Refunded. Issue the refund itself in the Stripe dashboard.',
 };
 
 export default async function OrderPage({ params }: PageProps<'/admin/orders/[id]'>) {
@@ -123,10 +123,10 @@ export default async function OrderPage({ params }: PageProps<'/admin/orders/[id
             <dd>{order.createdAt.toLocaleString('en-CA')}</dd>
             <dt>Paid</dt>
             <dd>{order.paidAt ? order.paidAt.toLocaleString('en-CA') : 'Not yet'}</dd>
-            <dt>Razorpay order</dt>
-            <dd className="small">{order.razorpayOrderId ?? '-'}</dd>
-            <dt>Razorpay payment</dt>
-            <dd className="small">{order.razorpayPaymentId ?? '-'}</dd>
+            <dt>Stripe session</dt>
+            <dd className="small">{order.stripeSessionId ?? '-'}</dd>
+            <dt>Stripe payment</dt>
+            <dd className="small">{order.stripePaymentIntentId ?? '-'}</dd>
           </dl>
         </section>
       </div>

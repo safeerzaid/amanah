@@ -1,8 +1,9 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { db } from '@/lib/db';
-import { env, storeCurrency } from '@/lib/env';
+import { storeCurrency } from '@/lib/env';
 import { formatMoney } from '@/lib/money';
+import { stripeConfigured } from '@/lib/stripe';
 
 export const metadata: Metadata = { title: 'Payments' };
 
@@ -13,18 +14,18 @@ export default async function PaymentsPage() {
     db.order.aggregate({ where: { status: { in: ['PAID', 'SHIPPED'] } }, _sum: { subtotal: true }, _count: true }),
     db.order.aggregate({ where: { status: 'REFUNDED' }, _sum: { subtotal: true }, _count: true }),
   ]);
-  const live = Boolean(env('RAZORPAY_KEY_ID') && env('RAZORPAY_KEY_SECRET'));
+  const live = stripeConfigured();
 
   return (
     <>
       <div className="page-head">
         <div>
           <h1>Payments</h1>
-          <p className="muted">Card payments taken through Razorpay at checkout.</p>
+          <p className="muted">Card payments taken through Stripe at checkout.</p>
         </div>
       </div>
 
-      {!live && <p className="alert alert--error">Razorpay keys are not set, so the shop cannot take payments yet. See Settings.</p>}
+      {!live && <p className="alert alert--error">Stripe keys are not set, so the shop cannot take payments yet. See Settings.</p>}
 
       <div className="tiles" data-tour="payments-tiles">
         <div className="tile tile--gold">
@@ -48,7 +49,7 @@ export default async function PaymentsPage() {
               <tr>
                 <th>Paid on</th>
                 <th>Order</th>
-                <th>Razorpay payment</th>
+                <th>Stripe payment</th>
                 <th>Status</th>
                 <th className="num">Amount</th>
               </tr>
@@ -61,7 +62,7 @@ export default async function PaymentsPage() {
                     <Link href={`/admin/orders/${o.id}`}>{o.id.slice(-8).toUpperCase()}</Link>
                     <div className="muted small">{o.email}</div>
                   </td>
-                  <td className="small">{o.razorpayPaymentId ?? '—'}</td>
+                  <td className="small">{o.stripePaymentIntentId ?? '—'}</td>
                   <td>
                     <span className={`badge badge--${o.status}`}>{o.status.toLowerCase()}</span>
                   </td>

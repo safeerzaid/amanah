@@ -16,7 +16,7 @@ export class NotConfiguredError extends Error {
   }
 }
 
-/** The shopper closed the Razorpay window without paying. */
+/** The shopper came back from Stripe without paying. */
 export class PaymentCancelledError extends Error {
   constructor() {
     super('Payment was cancelled. You have not been charged, and your bag has been kept.');
@@ -59,53 +59,56 @@ export async function fetchProducts() {
   return products;
 }
 
-let razorpayScript;
-function loadRazorpay() {
-  if (window.Razorpay) return Promise.resolve();
-  razorpayScript ??= new Promise((resolve, reject) => {
-    const s = document.createElement('script');
-    s.src = 'https://checkout.razorpay.com/v1/checkout.js';
-    s.onload = resolve;
-    s.onerror = () => {
-      razorpayScript = null;
-      reject(new Error('The payment window could not be loaded. Please check your connection and try again.'));
-    };
-    document.body.appendChild(s);
+/** Remembers the shopper's email across the trip to Stripe, for the receipt message. */
+const PENDING_KEY = 'amanah.pendingOrder';
+
+export const rememberPendingOrder = (info) => {
+  try {
+    sessionStorage.setItem(PENDING_KEY, JSON.stringify(info));
+  } catch {
+    /* private mode: the receipt just won't show the email */
+  }
+};
+
+export const takePendingOrder = () => {
+  try {
+    const raw = sessionStorage.getItem(PENDING_KEY);
+    sessionStorage.removeItem(PENDING_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * Starts checkout: the backend prices the bag, saves a pending order and opens
+ * a Stripe Checkout session. This function does not return normally — the
+ * browser leaves for Stripe, which sends the shopper back to /checkout with a
+ * session_id for confirmPayment() to verify.
+ */
+export async function placeOrder(order) {
+  const { orderId, checkoutUrl } = await post(site.endpoints.orders, 'Online ordering', order);
+  rememberPendingOrder({ orderId, email: order.customer.email });
+  window.location.assign(checkoutUrl);
+  // Give the browser a moment to navigate, so the caller never shows a result.
+  await new Promise((resolve) => {
+    setTimeout(resolve, 10_000);
   });
-  return razorpayScript;
+  throw new Error('We could not open the payment page. Please try again.');
 }
 
 /**
- * Full checkout: the backend prices the bag and opens a Razorpay order, the
- * shopper pays in Razorpay's window, and the backend verifies the payment.
- * Resolves only once the backend confirms the order is PAID.
+ * Confirms a payment after Stripe sends the shopper back. The backend reads the
+ * session from Stripe, so nothing here is taken on trust.
+ * Resolves to { orderId, reference, paid }.
  */
-export async function placeOrder(order) {
-  const { orderId, razorpay } = await post(site.endpoints.orders, 'Online ordering', order);
-  await loadRazorpay();
-
-  const payment = await new Promise((resolve, reject) => {
-    const rzp = new window.Razorpay({
-      key: razorpay.key,
-      order_id: razorpay.orderId,
-      amount: razorpay.amount,
-      currency: razorpay.currency,
-      name: razorpay.name,
-      description: `Order ${orderId.slice(-8).toUpperCase()}`,
-      prefill: razorpay.prefill,
-      theme: { color: '#39090B' },
-      handler: resolve,
-      modal: { ondismiss: () => reject(new PaymentCancelledError()) },
-    });
-    rzp.on('payment.failed', (res) => {
-      // Razorpay keeps its window open so the shopper can retry; this is only informational.
-      console.warn('Razorpay payment failed:', res.error?.description);
-    });
-    rzp.open();
-  });
-
-  const result = await post(site.endpoints.verifyPayment, 'Online ordering', payment);
-  return { orderId: result.orderId, reference: result.orderId.slice(-8).toUpperCase() };
+export async function confirmPayment(sessionId) {
+  const result = await post(site.endpoints.verifyPayment, 'Online ordering', { sessionId });
+  return {
+    orderId: result.orderId,
+    reference: result.orderId.slice(-8).toUpperCase(),
+    paid: result.status === 'PAID',
+  };
 }
 
 /** Checks a discount code against the bag. Resolves to { code, label, discount, total } in whole units. */

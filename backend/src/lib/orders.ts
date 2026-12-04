@@ -71,10 +71,10 @@ export async function priceCart(items: CheckoutInput['items']) {
  * Marks a PENDING order as PAID exactly once, then sends the emails.
  * Safe to call from both the verify route and the webhook.
  */
-export async function markOrderPaid(orderId: string, razorpayPaymentId: string) {
+export async function markOrderPaid(orderId: string, stripePaymentIntentId: string | null) {
   const { count } = await db.order.updateMany({
     where: { id: orderId, status: 'PENDING' },
-    data: { status: 'PAID', razorpayPaymentId, paidAt: new Date() },
+    data: { status: 'PAID', stripePaymentIntentId, paidAt: new Date() },
   });
   if (count === 0) return false; // already handled
   // A coupon counts as used once its order is paid.
